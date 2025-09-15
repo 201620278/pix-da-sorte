@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pix Premiado - Administração</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <style>
+        :root {
+            --primary-color: #4e54c8;
+            --secondary-color: #8f94fb;
+            --accent-color: #ff6b6b;
+            --light-color: #f8f9fa;
+            --dark-color: #343a40;
+        }
+        
+        body {
+            background-color: #f5f7fb;
+            color: #333;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .admin-header {
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .admin-container {
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            margin-bottom: 30px;
+            padding: 25px;
+        }
+        
+        .stats-box {
+            background: linear-gradient(to right, #f3f4f6, #e5e7eb);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+        
+        .stats-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+        
+        .pending-tickets {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .ticket-item {
+            padding: 15px;
+            margin-bottom: 15px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid var(--accent-color);
+            transition: all 0.2s;
+        }
+        
+        .ticket-item:hover {
+            background-color: #e9ecef;
+            transform: translateY(-2px);
+        }
+        
+        .btn-admin {
+            background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+            color: white;
+            border: none;
+            transition: all 0.3s;
+        }
+        
+        .btn-admin:hover {
+            background: linear-gradient(to right, var(--secondary-color), var(--primary-color));
+            transform: translateY(-2px);
+            color: white;
+        }
+        
+        .btn-approve {
+            background: linear-gradient(to right, #28a745, #20c997);
+        }
+        
+        .btn-reject {
+            background: linear-gradient(to right, #dc3545, #fd7e14);
+        }
+        
+        .notification-admin {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background-color: #4caf50;
+            color: white;
+            border-radius: 5px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+            display: none;
+        }
+        
+        .settings-panel {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .nav-tabs .nav-link {
+            color: var(--dark-color);
+            font-weight: 500;
+        }
+        
+        .nav-tabs .nav-link.active {
+            color: var(--primary-color);
+            border-bottom: 3px solid var(--primary-color);
+        }
+        
+        .winner-badge {
+            background: linear-gradient(to right, #ffd700, #ffed4e);
+            color: #856404;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        /* Estilos para o painel de login */
+        #login-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(255, 255, 255, 0.97);
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #login-panel .login-container {
+            background: white;
+            padding: 40px 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+            min-width: 320px;
+        }
+
+        #login-panel h3 {
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        #login-panel .form-label {
+            font-weight: 500;
+        }
+
+        #login-panel .btn-admin {
+            width: 100%;
+        }
+
+        #login-error {
+            margin-top: 1rem;
+            display: none;
+            color: #dc3545;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- Painel de Login -->
+    <div id="login-panel">
+        <div class="login-container">
+            <h3 class="mb-4"><i class="fas fa-user-lock"></i> Login Admin</h3>
+            <div class="mb-3">
+                <label for="cpf-input" class="form-label">CPF</label>
+                <input type="text" class="form-control" id="cpf-input" maxlength="14" autocomplete="off" placeholder="Digite seu CPF">
+            </div>
+            <div class="mb-3">
+                <label for="senha-input" class="form-label">Senha</label>
+                <input type="password" class="form-control" id="senha-input" autocomplete="off" placeholder="Digite sua senha">
+            </div>
+            <button class="btn btn-admin" id="login-btn">
+                <i class="fas fa-sign-in-alt"></i> Entrar
+            </button>
+            <div id="login-error" class="mt-3 text-danger text-center" style="display:none;"></div>
+        </div>
+    </div>
+
+    <div class="admin-header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="fas fa-crown"></i> Painel de Administração</h1>
+                <div>
+                    <span id="current-time" class="me-3"></span>
+                    <button class="btn btn-light" id="logout-btn">
+                        <i class="fas fa-sign-out-alt"></i> Sair
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="notification-admin" id="notification-admin"></div>
+        
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stats-box">
+                    <h5>Total de Cotas Vendidas</h5>
+                    <div class="stats-number" id="total-tickets-sold">0</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-box">
+                    <h5>Total Arrecadado</h5>
+                    <div class="stats-number" id="total-revenue">R$ 0,00</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-box">
+                    <h5>Cotas Pendentes</h5>
+                    <div class="stats-number" id="pending-tickets-count">0</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-box">
+                    <h5>Próximo Sorteio</h5>
+                    <div class="stats-number" id="next-draw-countdown">--:--:--</div>
+                </div>
+            </div>
+        </div>
+        
+        <ul class="nav nav-tabs mb-4" id="adminTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending" type="button" role="tab">Cotas Pendentes</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="winners-tab" data-bs-toggle="tab" data-bs-target="#winners" type="button" role="tab">Ganhadores</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button" role="tab">Configurações</button>
+            </li>
+        </ul>
+        
+        <div class="tab-content" id="adminTabContent">
+            <div class="tab-pane fade show active" id="pending" role="tabpanel">
+                <div class="admin-container">
+                    <h3 class="mb-4"><i class="fas fa-clock"></i> Cotas Pendentes de Aprovação</h3>
+                    
+                    <div class="pending-tickets" id="pending-tickets-list">
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Carregando...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-pane fade" id="winners" role="tabpanel">
+                <div class="admin-container">
+                    <h3 class="mb-4"><i class="fas fa-trophy"></i> Ganhadores</h3>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Nome</th>
+                                    <th>Cota</th>
+                                    <th>Prêmio</th>
+                                    <th>Contato</th>
+                                </tr>
+                            </thead>
+                            <tbody id="winners-table-body">
+                                <tr>
+                                    <td colspan="5" class="text-center py-4">Carregando...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="tab-pane fade" id="settings" role="tabpanel">
+                <div class="admin-container">
+                    <h3 class="mb-4"><i class="fas fa-cog"></i> Configurações</h3>
+                    
+                    <div class="settings-panel">
+                        <h5 class="mb-3">Configurações do PIX</h5>
+                        <div class="mb-3">
+                            <label for="pix-key-input" class="form-label">Chave PIX</label>
+                            <input type="text" class="form-control" id="pix-key-input" placeholder="Sua chave PIX">
+                        </div>
+                        <div class="mb-3">
+                            <label for="ticket-value-input" class="form-label">Valor da Cota (R$)</label>
+                            <input type="number" step="0.01" class="form-control" id="ticket-value-input" placeholder="Valor de cada cota">
+                        </div>
+                        <div class="mb-3">
+                            <label for="prize-value-input" class="form-label">Valor do Prêmio (R$)</label>
+                            <input type="number" step="0.01" class="form-control" id="prize-value-input" placeholder="Valor do prêmio">
+                        </div>
+                        <div class="mb-3">
+                            <label for="admin-phone-input" class="form-label">WhatsApp do Admin</label>
+                            <input type="text" class="form-control" id="admin-phone-input" placeholder="Número para receber comprovantes">
+                        </div>
+                        <div class="mb-3">
+                            <label for="prize-range-start" class="form-label">Cota premiada - início</label>
+                            <input type="number" class="form-control" id="prize-range-start" placeholder="Ex: 10">
+                        </div>
+                        <div class="mb-3">
+                            <label for="prize-range-end" class="form-label">Cota premiada - fim</label>
+                            <input type="number" class="form-control" id="prize-range-end" placeholder="Ex: 10">
+                        </div>
+                        <button class="btn btn-admin" id="save-settings-btn">
+                            <i class="fas fa-save"></i> Salvar Configurações
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Configuração do Firebase (substitua com suas próprias configurações)
+        const firebaseConfig = {
+            apiKey: "SUA_API_KEY",
+            authDomain: "seu-projeto.firebaseapp.com",
+            projectId: "seu-projeto",
+            storageBucket: "seu-projeto.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "seu-app-id"
+        };
+        
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        
+        // Referências às coleções do Firestore
+        const settingsRef = db.collection('settings').doc('appSettings');
+        const participantsRef = db.collection('participants');
+        const winnersRef = db.collection('winners');
+        const ticketsRef = db.collection('tickets');
+        
+        // Elementos da DOM
+        const notificationAdmin = document.getElementById('notification-admin');
+        const totalTicketsSold = document.getElementById('total-tickets-sold');
+        const totalRevenue = document.getElementById('total-revenue');
+        const pendingTicketsCount = document.getElementById('pending-tickets-count');
+        const nextDrawCountdown = document.getElementById('next-draw-countdown');
+        const pendingTicketsList = document.getElementById('pending-tickets-list');
+        const winnersTableBody = document.getElementById('winners-table-body');
+        const saveSettingsBtn = document.getElementById('save-settings-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+        const currentTime = document.getElementById('current-time');
+        
+        // Dados iniciais
+        let appSettings = {
+            pixKey: "",
+            ticketValue: 0,
+            adminPhone: "",
+            prizeValue: 0,
+            lastDraw: null,
+            nextDraw: null
+        };
+        
+        let drawIntervalTimer = null;
+        
+        // Adicione as variáveis no início do script
+        let prizeRangeStart = 0;
+        let prizeRangeEnd = 0;
+        
+        // Inicializar a aplicação
+        function initAdminApp() {
+            // Carregar configurações
+            loadSettings();
+            
+            // Carregar cotas pendentes
+            loadPendingTickets();
+            
+            // Carregar ganhadores
+            loadWinnersTable();
+            
+            // Carregar estatísticas
+            loadStats();
+            
+            // Event Listeners
+            saveSettingsBtn.addEventListener('click', saveSettings);
+            logoutBtn.addEventListener('click', logout);
+            
+            // Atualizar relógio
+            updateClock();
+            setInterval(updateClock, 1000);
+        }
+        
+        // CPF com pontuação automática
+        document.getElementById('cpf-input').addEventListener('input', function(e) {
+            let v = e.target.value.replace(/\D/g, '');
+            if (v.length > 3) v = v.replace(/^(\d{3})(\d)/, '$1.$2');
+            if (v.length > 7) v = v.replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3');
+            if (v.length > 11) v = v.replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4');
+            e.target.value = v;
+        });
+        
+        // Autenticação personalizada
+        function customCheckAuth() {
+            const loginPanel = document.getElementById('login-panel');
+            const loginBtn = document.getElementById('login-btn');
+            const cpfInput = document.getElementById('cpf-input');
+            const senhaInput = document.getElementById('senha-input');
+            const loginError = document.getElementById('login-error');
+
+            loginPanel.style.display = 'flex';
+
+            loginBtn.onclick = function() {
+                const cpf = cpfInput.value.trim();
+                const senha = senhaInput.value;
+                if (cpf === '038.594.593-09' && senha === 'Pdb100623@') {
+                    localStorage.setItem('adminAuthenticated', 'true');
+                    loginPanel.style.display = 'none';
+                    initAdminApp();
+                } else {
+                    loginError.textContent = 'CPF ou senha incorretos!';
+                    loginError.style.display = 'block';
+                }
+            };
+        }
+
+        // Carregar configurações
+        function loadSettings() {
+            settingsRef.onSnapshot((doc) => {
+                if (doc.exists) {
+                    appSettings = doc.data();
+                    
+                    // Preencher formulário de configurações
+                    document.getElementById('pix-key-input').value = appSettings.pixKey || "";
+                    document.getElementById('ticket-value-input').value = appSettings.ticketValue || 0;
+                    document.getElementById('prize-value-input').value = appSettings.prizeValue || 0;
+                    document.getElementById('admin-phone-input').value = appSettings.adminPhone || "";
+                    document.getElementById('prize-range-start').value = appSettings.prizeRangeStart || "";
+                    document.getElementById('prize-range-end').value = appSettings.prizeRangeEnd || "";
+
+                    prizeRangeStart = appSettings.prizeRangeStart || 0;
+                    prizeRangeEnd = appSettings.prizeRangeEnd || 0;
+                }
+            });
+        }
+        
+        // Carregar cotas pendentes
+        function loadPendingTickets() {
+            ticketsRef.where('status', '==', 'pending').orderBy('timestamp', 'desc')
+                .onSnapshot((snapshot) => {
+                    pendingTicketsList.innerHTML = '';
+                    
+                    if (snapshot.empty) {
+                        pendingTicketsList.innerHTML = '<p class="text-center py-3">Nenhuma cota pendente.</p>';
+                        return;
+                    }
+                    
+                    snapshot.forEach((doc) => {
+                        const ticket = doc.data();
+                        const ticketItem = document.createElement('div');
+                        ticketItem.className = 'ticket-item';
+                        ticketItem.innerHTML = `
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <h5>Cota #${ticket.number}</h5>
+                                    <p class="mb-1"><strong>Cliente:</strong> ${ticket.clientName}</p>
+                                    <p class="mb-1"><strong>WhatsApp:</strong> ${ticket.clientPhone}</p>
+                                    <p class="mb-0"><strong>Data:</strong> ${ticket.timestamp.toDate().toLocaleString('pt-BR')}</p>
+                                </div>
+                                <div>
+                                    <span class="badge bg-warning">Pendente</span>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end">
+                                <button class="btn btn-approve me-2" data-ticket-id="${doc.id}">
+                                    <i class="fas fa-check"></i> Aprovar
+                                </button>
+                                <button class="btn btn-reject" data-ticket-id="${doc.id}">
+                                    <i class="fas fa-times"></i> Rejeitar
+                                </button>
+                            </div>
+                        `;
+                        
+                        pendingTicketsList.appendChild(ticketItem);
+                    });
+                    
+                    // Adicionar event listeners aos botões
+                    document.querySelectorAll('.btn-approve').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const ticketId = e.target.closest('button').dataset.ticketId;
+                            updateTicketStatus(ticketId, 'approved');
+                        });
+                    });
+                    
+                    document.querySelectorAll('.btn-reject').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const ticketId = e.target.closest('button').dataset.ticketId;
+                            updateTicketStatus(ticketId, 'rejected');
+                        });
+                    });
+                });
+        }
+        
+        // Carregar tabela de ganhadores
+        function loadWinnersTable() {
+            winnersRef.orderBy('timestamp', 'desc').onSnapshot((snapshot) => {
+                winnersTableBody.innerHTML = '';
+                
+                if (snapshot.empty) {
+                    winnersTableBody.innerHTML = `
+                        <tr>
+                            <td colspan="5" class="text-center py-4">Nenhum ganhador ainda.</td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                snapshot.forEach((doc) => {
+                    const winner = doc.data();
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${winner.timestamp.toDate().toLocaleString('pt-BR')}</td>
+                        <td>${winner.name}</td>
+                        <td>${winner.ticketNumber}</td>
+                        <td>R$ ${winner.prizeValue.toFixed(2)}</td>
+                        <td>${winner.phone}</td>
+                    `;
+                    winnersTableBody.appendChild(row);
+                });
+            });
+        }
+        
+        // Carregar estatísticas
+        function loadStats() {
+            // Total de cotas vendidas
+            ticketsRef.where('status', '==', 'approved').onSnapshot((snapshot) => {
+                totalTicketsSold.textContent = snapshot.size;
+            });
+            
+            // Total arrecadado
+            ticketsRef.where('status', '==', 'approved').onSnapshot((snapshot) => {
+                let revenue = 0;
+                snapshot.forEach(() => {
+                    revenue += appSettings.ticketValue;
+                });
+                totalRevenue.textContent = `R$ ${revenue.toFixed(2)}`;
+            });
+            
+            // Cotas pendentes
+            ticketsRef.where('status', '==', 'pending').onSnapshot((snapshot) => {
+                pendingTicketsCount.textContent = snapshot.size;
+            });
+        }
+        
+        // Atualizar status da cota
+        function updateTicketStatus(ticketId, status) {
+            ticketsRef.doc(ticketId).update({
+                status: status,
+                reviewedAt: firebase.firestore.FieldValue.serverTimestamp()
+            })
+            .then(() => {
+                showNotificationAdmin(`Cota ${status === 'approved' ? 'aprovada' : 'rejeitada'} com sucesso!`, 'success');
+            })
+            .catch((error) => {
+                showNotificationAdmin('Erro ao atualizar a cota.', 'error');
+                console.error("Erro ao atualizar cota: ", error);
+            });
+        }
+        
+        // Salvar configurações
+        function saveSettings() {
+            const newSettings = {
+                pixKey: document.getElementById('pix-key-input').value,
+                ticketValue: parseFloat(document.getElementById('ticket-value-input').value),
+                prizeValue: parseFloat(document.getElementById('prize-value-input').value),
+                adminPhone: document.getElementById('admin-phone-input').value,
+                prizeRangeStart: parseInt(document.getElementById('prize-range-start').value),
+                prizeRangeEnd: parseInt(document.getElementById('prize-range-end').value),
+                lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+            };
+
+            settingsRef.set(newSettings, { merge: true })
+                .then(() => {
+                    showNotificationAdmin('Configurações salvas com sucesso!', 'success');
+                })
+                .catch((error) => {
+                    showNotificationAdmin('Erro ao salvar configurações.', 'error');
+                    console.error("Erro ao salvar configurações: ", error);
+                });
+        }
+        
+        // Realizar sorteio manual
+        function performManualDraw() {
+            performDraw();
+        }
+        
+        // Realizar sorteio
+        function performDraw() {
+            // Buscar todas as cotas aprovadas dentro do intervalo
+            ticketsRef.where('status', '==', 'approved').get()
+                .then((snapshot) => {
+                    if (snapshot.empty) {
+                        showNotificationAdmin('Não há cotas aprovadas para realizar o sorteio.', 'error');
+                        return;
+                    }
+                    
+                    const tickets = [];
+                    snapshot.forEach(doc => {
+                        const ticket = doc.data();
+                        // Filtrar cotas dentro do intervalo
+                        if (
+                            ticket.number >= prizeRangeStart &&
+                            ticket.number <= prizeRangeEnd
+                        ) {
+                            tickets.push({ id: doc.id, ...ticket });
+                        }
+                    });
+
+                    if (tickets.length === 0) {
+                        showNotificationAdmin('Nenhuma cota aprovada dentro do intervalo definido.', 'error');
+                        return;
+                    }
+
+                    // Selecionar uma cota aleatória dentro do intervalo
+                    const randomIndex = Math.floor(Math.random() * tickets.length);
+                    const winningTicket = tickets[randomIndex];
+
+                    // Registrar o ganhador
+                    winnersRef.add({
+                        ticketNumber: winningTicket.number,
+                        name: winningTicket.clientName,
+                        phone: winningTicket.clientPhone,
+                        prizeValue: appSettings.prizeValue,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    })
+                    .then(() => {
+                        showNotificationAdmin(`Sorteio realizado! Ganhador: ${winningTicket.clientName} (Cota #${winningTicket.number})`, 'success');
+                        
+                        // Calcular próximo sorteio
+                        const now = new Date();
+                        const nextDraw = new Date(now.getTime() + appSettings.drawInterval * 60000);
+
+                        // Atualizar configurações com o próximo sorteio
+                        settingsRef.update({
+                            lastDraw: firebase.firestore.FieldValue.serverTimestamp(),
+                            nextDraw: firebase.firestore.Timestamp.fromDate(nextDraw)
+                        });
+                    })
+                    .catch((error) => {
+                        showNotificationAdmin('Erro ao registrar ganhador.', 'error');
+                        console.error("Erro ao registrar ganhador: ", error);
+                    });
+                })
+                .catch((error) => {
+                    showNotificationAdmin('Erro ao realizar sorteio.', 'error');
+                    console.error("Erro ao realizar sorteio: ", error);
+                });
+        }
+        
+        // Mostrar notificação
+        function showNotificationAdmin(message, type) {
+            notificationAdmin.textContent = message;
+            notificationAdmin.style.backgroundColor = type === 'success' ? '#4caf50' : '#f44336';
+            notificationAdmin.style.display = 'block';
+            
+            setTimeout(() => {
+                notificationAdmin.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Atualizar relógio
+        function updateClock() {
+            const now = new Date();
+            currentTime.textContent = now.toLocaleTimeString('pt-BR');
+        }
+        
+        // Logout
+        function logout() {
+            localStorage.removeItem('adminAuthenticated');
+            window.location.href = "index.html";
+        }
+        
+        // Inicializar a aplicação quando o DOM estiver carregado
+        document.addEventListener('DOMContentLoaded', customCheckAuth);
+    </script>
+</body>
+</html>
